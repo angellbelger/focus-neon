@@ -99,12 +99,14 @@ class TagsRepository {
   }
 
   /**
-   * Sets a task's tags. Future sessions use the new tags. Past sessions keep
-   * their original classification unless applyToPast is true (an explicit
-   * historical correction), in which case all of this task's recorded
-   * sessions are re-classified with the new tags.
+   * Sets a task's tags. A task's tags describe all of its work, so every
+   * session already recorded on this task is re-classified with the new tags
+   * too: tagging a task after the fact counts its earlier Pomodoros, and
+   * changing a tag moves them to the new one. Only the tag links of this
+   * task's sessions change; the sessions themselves (count, times, status)
+   * are untouched. applyToPast: false keeps past sessions as recorded.
    */
-  setTaskTags(taskId, tagIds, { applyToPast = false } = {}) {
+  setTaskTags(taskId, tagIds, { applyToPast = true } = {}) {
     const id = cleanId(taskId);
     const ids = [...new Set((Array.isArray(tagIds) ? tagIds : []).map(cleanId))];
     if (ids.length > 20) throw new Error('A task can have up to 20 tags.');
@@ -137,7 +139,7 @@ class TagsRepository {
     );
   }
 
-  /** Number of recorded sessions for a task (for the "apply to past" prompt). */
+  /** Number of completed Pomodoros recorded on a task (shown in the tag picker). */
   pastSessionCount(taskId) {
     return this.db.get(
       "SELECT COUNT(*) AS n FROM sessions WHERE task_id = ? AND session_type = 'focus' AND completed = 1", [cleanId(taskId)],

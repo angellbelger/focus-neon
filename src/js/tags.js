@@ -27,8 +27,8 @@ export function tagChips(tags, { small = false } = {}) {
 // ------------------------------------------------------------------ picker
 
 /**
- * Lets the user choose a task's tags. Offers to re-classify the task's past
- * Pomodoros (an explicit historical correction); off by default.
+ * Lets the user choose a task's tags. The task's past Pomodoros always follow
+ * its tags (added late or changed), so the statistics never lose them.
  * Resolves true if tags were saved.
  */
 export async function openTagPicker(task) {
@@ -36,9 +36,7 @@ export async function openTagPicker(task) {
   const list = $('#tag-picker-list');
   const err = $('#tag-picker-error');
   const pastWrap = $('#tag-picker-past-wrap');
-  const pastBox = $('#tag-picker-past');
   err.hidden = true;
-  pastBox.checked = false;
   $('#tag-picker-task').textContent = task.title;
   $('#tag-picker-new').value = '';
 
@@ -61,7 +59,7 @@ export async function openTagPicker(task) {
   renderList(await loadTags(true));
 
   pastWrap.hidden = past === 0;
-  $('#tag-picker-past-text').textContent = `Also re-classify this task's ${plural(past, 'past Pomodoro')} with these tags (corrects history; normally past sessions keep the tags they had).`;
+  $('#tag-picker-past-text').textContent = `This task's ${plural(past, 'Pomodoro')} already done will count for the tags you choose here.`;
 
   const createBtn = $('#tag-picker-create');
   const newInput = $('#tag-picker-new');
@@ -85,10 +83,10 @@ export async function openTagPicker(task) {
       if (e.submitter && e.submitter.value === 'cancel') { resolve(false); return; }
       e.preventDefault();
       try {
-        const r = await api.tasks.setTags(task.id, [...selected], { applyToPast: pastBox.checked });
+        const r = await api.tasks.setTags(task.id, [...selected]);
         dlg.close();
         invalidateTags();
-        toast(r.reclassified ? `Tags saved. ${plural(r.reclassified, 'past session')} re-classified.` : 'Tags saved.');
+        toast(r.reclassified ? `Tags saved. This task's past sessions now count for ${selected.size ? 'these tags' : 'no tag'}.` : 'Tags saved.');
         resolve(true);
       } catch (ex) { err.textContent = ex.message; err.hidden = false; }
     };

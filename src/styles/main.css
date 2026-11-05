@@ -488,3 +488,6 @@ main.has-wallpaper {
   background-position: center, center, center;
   background-repeat: no-repeat;
 }
+/* tag picker: the task's past Pomodoros follow its tags */
+.tag-picker-past { display: flex; align-items: baseline; gap: 8px; margin: 0; padding: 8px 12px; border-radius: var(--r-sm); font-size: var(--fs-xs); color: var(--text-2); background: color-mix(in srgb, var(--focus) 7%, transparent); border: 1px solid color-mix(in srgb, var(--focus) 22%, transparent); }
+.tag-picker-past > span:first-child { color: var(--focus); }

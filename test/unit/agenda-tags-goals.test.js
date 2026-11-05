@@ -220,33 +220,66 @@ test('activity totals aggregate across tasks sharing a tag, without double count
   assert.deepEqual(detail.byTask.map((x) => x.sessions), [4, 3, 2]);
 });
 
-test('changing a task\'s tags keeps past classification unless a correction is requested', async () => {
+test('a task\'s past Pomodoros follow its tags: added late, changed or removed', async () => {
   const { svc, clock } = await setup();
   const english = svc.tagsRepo.create({ name: 'English' });
-  const work = svc.tagsRepo.create({ name: 'Work' });
-  const t = svc.tasksRepo.create({ title: 'Mixed' });
-  svc.tagsRepo.setTaskTags(t.id, [english.id]);
-  pomodoro(svc, clock, t.id);
-  svc.tagsRepo.setTaskTags(t.id, [work.id]);           // change from now on
-  pomodoro(svc, clock, t.id);
+  const german = svc.tagsRepo.create({ name: 'German' });
+  const t = svc.tasksRepo.create({ title: 'Reading', estimatedPomodoros: 4 });
+  for (let i = 0; i < 3; i += 1) pomodoro(svc, clock, t.id);      // 3 Pomodoros, no tag yet
+  svc.tasksRepo.setStatus(t.id, 'completed');
+  const sessionsBefore = JSON.stringify(svc.db.all('SELECT * FROM sessions ORDER BY id'));
+  const taskBefore = svc.tasksRepo.getById(t.id);
   let s = svc.activityStats({});
-  assert.equal(s.tags.find((x) => x.name === 'English').sessions, 1);
-  assert.equal(s.tags.find((x) => x.name === 'Work').sessions, 1);
+  assert.equal(s.untagged.sessions, 3);
 
-  // tagging an old untagged task does not reach back...
-  const old = svc.tasksRepo.create({ title: 'English 16/10' });
-  pomodoro(svc, clock, old.id);
-  svc.tagsRepo.setTaskTags(old.id, [english.id]);
-  assert.equal(svc.activityStats({}).tags.find((x) => x.name === 'English').sessions, 1);
-  // ...unless explicitly asked to
-  const r = svc.tagsRepo.setTaskTags(old.id, [english.id], { applyToPast: true });
-  assert.equal(r.reclassified, 1);
+  // forgot the tag: adding it now counts the 3 earlier Pomodoros
+  const r = svc.tagsRepo.setTaskTags(t.id, [english.id]);
+  assert.equal(r.reclassified, 3);
   s = svc.activityStats({});
-  assert.equal(s.tags.find((x) => x.name === 'English').sessions, 2);
+  assert.equal(s.tags.find((x) => x.name === 'English').sessions, 3);
+  assert.equal(s.tags.find((x) => x.name === 'English').seconds, 3 * 1500);
+  assert.equal(s.untagged.sessions, 0);
+  assert.equal(s.total.sessions, 3, 'no duplicates');
+  const today = svc.agendaDays('2026-10-17', 1);
+  assert.equal(today.days[0].hoursSeconds, 3 * 1500, 'Agenda hours follow too');
+  assert.equal(svc.report({ period: 'day', anchor: clock(), tagIds: [english.id] }).summary.pomodoros, 3, 'Dashboard tag filter follows too');
+
+  // changing the tag moves them; nothing stays behind on the old tag
+  svc.tagsRepo.setTaskTags(t.id, [german.id]);
+  s = svc.activityStats({});
+  assert.equal(s.tags.find((x) => x.name === 'English').sessions, 0);
+  assert.equal(s.tags.find((x) => x.name === 'German').sessions, 3);
+  // two tags: each counts them, the total still counts them once
+  svc.tagsRepo.setTaskTags(t.id, [english.id, german.id]);
+  s = svc.activityStats({});
+  assert.deepEqual([s.tags.find((x) => x.name === 'English').sessions, s.tags.find((x) => x.name === 'German').sessions, s.total.sessions], [3, 3, 3]);
+  // and new Pomodoros get the current tags as before
+  svc.tasksRepo.setStatus(t.id, 'active');
+  pomodoro(svc, clock, t.id);
+  assert.equal(svc.activityStats({}).tags.find((x) => x.name === 'German').sessions, 4);
+  // removing every tag makes them untagged again
+  svc.tagsRepo.setTaskTags(t.id, []);
+  assert.equal(svc.activityStats({}).untagged.sessions, 4);
+
+  // the sessions and the task's history are untouched (only their tag links change)
+  assert.equal(JSON.stringify(svc.db.all('SELECT * FROM sessions ORDER BY id LIMIT 3')), sessionsBefore);
+  assert.equal(svc.tasksRepo.getById(t.id).completed_pomodoros, taskBefore.completed_pomodoros + 1);
+  assert.equal(svc.db.get('SELECT COUNT(*) n FROM session_tags st JOIN sessions s ON s.id = st.session_id WHERE s.task_id = ?', [t.id]).n, 0);
+
+  // other tasks are never affected
+  const other = svc.tasksRepo.create({ title: 'Other' });
+  svc.tagsRepo.setTaskTags(other.id, [english.id]);
+  pomodoro(svc, clock, other.id);
+  svc.tagsRepo.setTaskTags(t.id, [german.id]);
+  assert.equal(svc.activityStats({}).tags.find((x) => x.name === 'English').sessions, 1);
+
+  // an explicit opt-out still exists for code that needs it
+  svc.tagsRepo.setTaskTags(t.id, [], { applyToPast: false });
+  assert.equal(svc.activityStats({}).tags.find((x) => x.name === 'German').sessions, 4);
 
   // deleting the task keeps its history in the statistics
-  svc.tasksRepo.delete(old.id);
-  assert.equal(svc.activityStats({}).tags.find((x) => x.name === 'English').sessions, 2);
+  svc.tasksRepo.delete(t.id);
+  assert.equal(svc.activityStats({}).tags.find((x) => x.name === 'German').sessions, 4);
 });
 
 test('activity statistics filter by date range', async () => {

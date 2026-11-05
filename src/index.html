@@ -611,10 +611,7 @@
         <input id="tag-picker-new" type="text" maxlength="40" placeholder="New tag, e.g. English">
         <button class="btn btn--small btn--ghost" type="button" id="tag-picker-create">Create tag</button>
       </div>
-      <label class="check-row" id="tag-picker-past-wrap" hidden>
-        <input type="checkbox" id="tag-picker-past">
-        <span id="tag-picker-past-text"></span>
-      </label>
+      <p class="tag-picker-past" id="tag-picker-past-wrap" hidden><span aria-hidden="true">↺</span> <span id="tag-picker-past-text"></span></p>
       <p class="form-error" id="tag-picker-error" role="alert" hidden></p>
       <div class="dialog__actions">
         <button class="btn btn--ghost" value="cancel" formnovalidate>Cancel</button>

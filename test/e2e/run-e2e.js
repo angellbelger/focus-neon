@@ -1119,6 +1119,29 @@ function writePng(file, w, h) {
   await shot(page, '19-reminders');
   step(`Annual reminders: 4 added (today's first in "Coming up"), shown last in their Agenda day this year, in 2024 and in 2031; deleted one gone from every year`);
 
+  // --- forgot the tag: tagging a task afterwards counts its earlier Pomodoros
+  await page.evaluate(() => window.pomodoro.tasks.create({ title: 'Forgot the tag' }));
+  const statsBefore = await page.evaluate(() => window.pomodoro.activity.stats({}));
+  const englishBefore = statsBefore.tags.find((t) => t.name === 'English').sessions;
+  await runPomodoroOn('Forgot the tag');
+  await runPomodoroOn('Forgot the tag');
+  let lateTag = await page.evaluate(() => window.pomodoro.activity.stats({}));
+  assert.equal(lateTag.untagged.sessions, statsBefore.untagged.sessions + 2, 'done without a tag');
+  await page.click('[data-nav="tasks"]');
+  await page.locator('.task', { hasText: 'Forgot the tag' }).locator('[aria-label^="Tags of"]').click();
+  await page.waitForSelector('#tag-picker[open]');
+  assert.equal(await page.isVisible('#tag-picker-past-wrap'), true);
+  assert.match(await page.textContent('#tag-picker-past-text'), /2 Pomodoros already done will count for the tags you choose here/);
+  assert.equal(await page.locator('#tag-picker input[type="checkbox"]#tag-picker-past').count(), 0, 'no opt-in box any more');
+  await page.locator('#tag-picker-list label', { hasText: 'English' }).locator('input').check();
+  await page.click('#tag-picker-save');
+  await waitFor(page, () => !document.querySelector('#tag-picker').open);
+  lateTag = await page.evaluate(() => window.pomodoro.activity.stats({}));
+  assert.equal(lateTag.tags.find((t) => t.name === 'English').sessions, englishBefore + 2, 'the 2 earlier Pomodoros now count for English');
+  assert.equal(lateTag.untagged.sessions, statsBefore.untagged.sessions);
+  assert.equal(lateTag.total.sessions, statsBefore.total.sessions + 2, 'no duplicates');
+  step('forgot the tag: 2 Pomodoros done untagged, English added afterwards -> both count for English (no duplicates)');
+
   // everything persists after a restart
   await app.close();
   ({ app, page } = await launch());

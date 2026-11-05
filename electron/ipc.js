@@ -117,7 +117,7 @@ function registerIpc(svc, { getWindow, dbPath, onSettingsChanged, startupInfo })
   });
   handle('tags:delete', (_e, id) => { const ok = tagsRepo.delete(id); dataChanged(); return ok; });
   handle('tasks:setTags', (_e, taskId, tagIds, opts = {}) => {
-    const r = tagsRepo.setTaskTags(taskId, tagIds, { applyToPast: opts.applyToPast === true });
+    const r = tagsRepo.setTaskTags(taskId, tagIds, { applyToPast: opts.applyToPast !== false }); // past Pomodoros follow the task's tags
     dataChanged();
     return r;
   });
