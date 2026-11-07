@@ -210,42 +210,101 @@ body[data-status='running'] .ctrl--main { background: var(--glass-sheen), rgba(v
 .today__item + .today__item { border-left-color: var(--glass-edge); }
 
 /* ------------------------------------------------------------------ Focus page over a wallpaper
-   With a personal image behind the timer, every information surface turns to
-   dark glass and small text gets a little more weight and a soft shadow, so
-   nothing blends into the picture, whatever its colours. */
+   With a personal image behind the timer, the Focus page turns into clear
+   "liquid glass": every surface lets the picture show through, blurred and
+   gently darkened *behind the glass only* (backdrop brightness), with a
+   diagonal reflection, bright top edges and a soft drop shadow. Text gets a
+   faint shadow so it reads on any picture. Three depths keep the hierarchy:
+   the clock is the deepest glass, the Today panel next, chips and buttons
+   the lightest. Only applies while a wallpaper is showing. */
+main.has-wallpaper .page--focus {
+  --lg-fill:        rgba(14, 18, 30, 0.20);
+  --lg-fill-soft:   rgba(14, 18, 30, 0.14);
+  --lg-reflection:  linear-gradient(135deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.05) 30%, rgba(255, 255, 255, 0) 55%, rgba(255, 255, 255, 0.03) 100%);
+  --lg-edge:        rgba(255, 255, 255, 0.20);
+  --lg-edge-soft:   rgba(255, 255, 255, 0.14);
+  --lg-rim:         inset 0 1px 0 rgba(255, 255, 255, 0.26), inset 0 -1px 0 rgba(0, 0, 0, 0.22), inset 0 0 0 1px rgba(255, 255, 255, 0.03);
+  --lg-drop:        0 18px 40px -18px rgba(0, 0, 0, 0.6), 0 2px 8px -2px rgba(0, 0, 0, 0.25);
+  --lg-blur-deep:   blur(26px) saturate(170%) brightness(0.6);
+  --lg-blur:        blur(20px) saturate(165%) brightness(0.62);
+  --lg-blur-light:  blur(14px) saturate(160%) brightness(0.64);
+  --lg-text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55), 0 0 14px rgba(0, 0, 0, 0.35);
+}
+
+/* secondary: the Today panel */
+main.has-wallpaper .page--focus .today {
+  background: var(--lg-reflection), var(--lg-fill);
+  border-color: var(--lg-edge);
+  box-shadow: var(--lg-rim), var(--lg-drop);
+  -webkit-backdrop-filter: var(--lg-blur);
+  backdrop-filter: var(--lg-blur);
+}
+main.has-wallpaper .page--focus .today__item + .today__item { border-left-color: var(--lg-edge-soft); }
+
+/* light: mode tabs, task chip, side buttons, banner, footer credit */
 main.has-wallpaper .page--focus .mode-switch,
 main.has-wallpaper .page--focus .task-chip,
-main.has-wallpaper .page--focus .today,
 main.has-wallpaper .page--focus .ctrl--side,
-main.has-wallpaper .page--focus .banner {
-  background: var(--glass-sheen), var(--glass-fill-strong);
-  border-color: var(--glass-edge-strong);
-  -webkit-backdrop-filter: var(--glass-blur-strong);
-  backdrop-filter: var(--glass-blur-strong);
+main.has-wallpaper .page--focus .banner,
+main.has-wallpaper .credit {
+  background: var(--lg-reflection), var(--lg-fill-soft);
+  border-color: var(--lg-edge);
+  box-shadow: var(--lg-rim), var(--lg-drop);
+  -webkit-backdrop-filter: var(--lg-blur-light);
+  backdrop-filter: var(--lg-blur-light);
 }
+main.has-wallpaper .page--focus .mode-switch button[aria-checked='true'] {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.03)), color-mix(in srgb, var(--mode) 16%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 0 calc(14px * var(--glow)) -6px var(--mode);
+}
+main.has-wallpaper .page--focus .ctrl--side:hover:not(:disabled),
+main.has-wallpaper .page--focus .task-chip:hover:not(:disabled) {
+  background: var(--lg-reflection), rgba(255, 255, 255, 0.10);
+  border-color: rgba(255, 255, 255, 0.32);
+}
+main.has-wallpaper .page--focus .banner[data-kind='warning'] { border-color: color-mix(in srgb, var(--amber) 55%, transparent); }
+/* disabled controls stay crisp glass instead of fading into the picture */
+main.has-wallpaper .page--focus .ctrl:disabled { opacity: 1; color: rgba(233, 238, 247, 0.5); }
+
+/* the main button: tinted glass in the mode colour */
 main.has-wallpaper .page--focus .ctrl--main {
-  background: var(--glass-sheen), linear-gradient(color-mix(in srgb, var(--mode) 16%, transparent), color-mix(in srgb, var(--mode) 16%, transparent)), rgba(10, 13, 22, 0.72);
-  -webkit-backdrop-filter: var(--glass-blur-strong);
-  backdrop-filter: var(--glass-blur-strong);
+  background: var(--lg-reflection), color-mix(in srgb, var(--mode) 18%, rgba(14, 18, 30, 0.14));
+  border-color: color-mix(in srgb, var(--mode) 70%, rgba(255, 255, 255, 0.3));
+  box-shadow: var(--lg-rim), var(--lg-drop), 0 0 calc(26px * var(--glow)) color-mix(in srgb, var(--mode) 40%, transparent);
+  -webkit-backdrop-filter: var(--lg-blur);
+  backdrop-filter: var(--lg-blur);
 }
-/* a dark glass disc behind the clock face, inside the ring of tubes */
+main.has-wallpaper .page--focus .ctrl--main:hover { background: var(--lg-reflection), color-mix(in srgb, var(--mode) 28%, rgba(14, 18, 30, 0.14)); }
+body[data-status='running'] main.has-wallpaper .page--focus .ctrl--main { background: var(--lg-reflection), color-mix(in srgb, var(--mode) 10%, rgba(14, 18, 30, 0.14)); }
+
+/* primary: a clear glass lens over the clock face, inside the ring of tubes */
 main.has-wallpaper .page--focus .dial::before {
   content: ''; position: absolute; inset: 11%;
   border-radius: 50%;
-  background: radial-gradient(circle at 50% 38%, rgba(20, 26, 42, 0.62), rgba(5, 6, 11, 0.74) 72%);
-  border: 1px solid var(--glass-edge);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 20px 50px -20px rgba(0, 0, 0, 0.8);
-  -webkit-backdrop-filter: var(--glass-blur-strong);
-  backdrop-filter: var(--glass-blur-strong);
+  background:
+    radial-gradient(circle at 32% 18%, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0) 42%),
+    radial-gradient(circle at 50% 50%, rgba(14, 18, 30, 0.16), rgba(14, 18, 30, 0.30) 100%);
+  border: 1px solid var(--lg-edge);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -10px 30px -12px rgba(0, 0, 0, 0.35),
+    inset 0 0 40px -18px color-mix(in srgb, var(--mode) 55%, transparent),
+    0 30px 60px -24px rgba(0, 0, 0, 0.65);
+  -webkit-backdrop-filter: var(--lg-blur-deep);
+  backdrop-filter: var(--lg-blur-deep);
   pointer-events: none;
 }
 main.has-wallpaper .page--focus .dial__svg { position: relative; }
-main.has-wallpaper .page--focus .dial__track { stroke: rgba(255, 255, 255, 0.1); }
-main.has-wallpaper .page--focus .tick:not(.is-lit) { stroke: rgba(255, 255, 255, 0.16); }
+main.has-wallpaper .page--focus .dial__track { stroke: rgba(255, 255, 255, 0.14); }
+main.has-wallpaper .page--focus .tick:not(.is-lit) { stroke: rgba(255, 255, 255, 0.30); }
+main.has-wallpaper .page--focus .cycle li:not(.is-done):not(.is-current) { background: rgba(255, 255, 255, 0.34); }
+main.has-wallpaper .page--focus .goalbar { background: rgba(255, 255, 255, 0.16); }
+
+/* readable text on any picture */
 main.has-wallpaper .page--focus .mode-switch button,
 main.has-wallpaper .page--focus .dial__state,
 main.has-wallpaper .page--focus .today dt,
-main.has-wallpaper .page--focus .task-chip { color: var(--text-2); }
+main.has-wallpaper .page--focus .task-chip { color: rgba(233, 238, 247, 0.86); }
 main.has-wallpaper .page--focus .mode-switch button[aria-checked='true'] { color: var(--mode); }
 main.has-wallpaper .page--focus .task-chip[data-has-task='true'],
 main.has-wallpaper .page--focus .today dd { color: var(--text); }
@@ -253,15 +312,26 @@ main.has-wallpaper .page--focus .dial__mode,
 main.has-wallpaper .page--focus .dial__state,
 main.has-wallpaper .page--focus .today dt,
 main.has-wallpaper .page--focus .today dd,
-main.has-wallpaper .page--focus .mode-switch button { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65); }
-main.has-wallpaper .page--focus .cycle li:not(.is-done):not(.is-current) { background: rgba(255, 255, 255, 0.24); }
-/* disabled controls stay solid dark glass instead of fading into the picture */
-main.has-wallpaper .page--focus .ctrl:disabled { opacity: 1; color: var(--text-3); }
+main.has-wallpaper .page--focus .mode-switch button,
+main.has-wallpaper .page--focus .task-chip,
+main.has-wallpaper .page--focus .ctrl,
+main.has-wallpaper .page--focus .banner,
+main.has-wallpaper .credit { text-shadow: var(--lg-text-shadow); }
+main.has-wallpaper .page--focus .dial__time { filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.45)); }
+main.has-wallpaper .page--focus .ctrl svg { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.5)); }
+
+/* footer credit as a small glass pill */
 main.has-wallpaper .credit {
-  width: fit-content; margin: 0 auto 8px; padding: 4px 14px; border-radius: var(--r-pill);
-  background: rgba(5, 6, 11, 0.62); border: 1px solid var(--glass-edge);
-  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 calc(8px * var(--glow)) rgba(62, 242, 255, 0.35); opacity: 0.95; }
+  width: fit-content; margin: 0 auto 8px; padding: 4px 14px; border: 1px solid var(--lg-edge, rgba(255, 255, 255, 0.2)); border-radius: var(--r-pill);
+  --lg-reflection: linear-gradient(135deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0) 55%);
+  --lg-fill-soft: rgba(14, 18, 30, 0.16);
+  --lg-edge: rgba(255, 255, 255, 0.2);
+  --lg-rim: inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  --lg-drop: 0 10px 24px -14px rgba(0, 0, 0, 0.6);
+  --lg-blur-light: blur(14px) saturate(160%) brightness(0.64);
+  --lg-text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6), 0 0 calc(8px * var(--glow)) rgba(62, 242, 255, 0.35);
+  opacity: 1;
+}
 
 /* ------------------------------------------------------------------ fallbacks */
 @media (prefers-reduced-transparency: reduce) {

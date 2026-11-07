@@ -992,6 +992,11 @@ function writePng(file, w, h) {
   }));
   assert.ok(focusGlass.every(([, ok]) => ok), `glass behind Focus elements: ${JSON.stringify(focusGlass)}`);
   assert.notEqual(await page.evaluate(() => getComputedStyle(document.querySelector('.dial'), '::before').content), 'none', 'glass disc behind the clock face');
+  const seeThrough = await page.evaluate(() => ['.today', '.task-chip', '.mode-switch', '.ctrl--side'].map((sel) => {
+    const m = /rgba\(\d+, \d+, \d+, ([0-9.]+)\)/.exec(getComputedStyle(document.querySelector(`.page--focus ${sel}`)).backgroundColor);
+    return [sel, m ? Number(m[1]) : 1];
+  }));
+  assert.ok(seeThrough.every(([, a]) => a <= 0.2), `liquid glass lets the wallpaper show through: ${JSON.stringify(seeThrough)}`);
   assert.equal(await page.locator('#btn-reset').evaluate((el) => getComputedStyle(el).opacity), '1', 'a disabled control does not fade into the wallpaper');
   await shot(page, '16-focus-wallpaper');
   for (const other of ['dashboard', 'agenda', 'tasks', 'goals', 'history', 'settings']) {
