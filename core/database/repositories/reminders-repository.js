@@ -112,6 +112,39 @@ class RemindersRepository {
     return out;
   }
 
+  /**
+   * One-time reminders for each date in [fromDate, toDate] (inclusive), on the
+   * exact date they were scheduled for: { 'YYYY-MM-DD': [reminder, ...] },
+   * all-day first, then by time. Past and completed ones keep their date.
+   */
+  onceBetween(fromDate, toDate) {
+    const from = cleanDate(fromDate);
+    const to = cleanDate(toDate);
+    const out = {};
+    const rows = this.db.all(
+      `SELECT * FROM reminders WHERE kind = 'once' AND event_date BETWEEN ? AND ?
+        ORDER BY event_date, event_time IS NOT NULL, event_time, id`,
+      [from, to],
+    );
+    for (const r of rows) (out[r.event_date] ||= []).push(this.row(r));
+    return out;
+  }
+
+  /**
+   * Every reminder for each date in [fromDate, toDate], both kinds, in the
+   * order the Agenda shows them: one-time (all-day, then by time), then
+   * annual. Each reminder appears once, on its own date.
+   */
+  between(fromDate, toDate) {
+    const once = this.onceBetween(fromDate, toDate);
+    const annual = this.annualBetween(fromDate, toDate);
+    const out = {};
+    for (const date of new Set([...Object.keys(once), ...Object.keys(annual)])) {
+      out[date] = [...(once[date] || []), ...(annual[date] || [])];
+    }
+    return out;
+  }
+
   save(input = {}) {
     const id = input.id === undefined || input.id === null ? null : cleanId(input.id);
     const existing = id ? this.get(id) : null;

@@ -5,7 +5,8 @@
 // as the Tasks section), a free-text note, and a box on the far right with
 // TTP (Total Pomodoro) and the hours of each tag chosen in Settings → Agenda
 // (shown by the tag's own name), calculated from sessions. The week and
-// "so far" boxes also add legacy records.
+// "so far" boxes also add legacy records. Reminders (one-time on their exact
+// date, annual every year) are the last lines of their day.
 
 import { api, store } from './store.js';
 import { $, h, icon, ICONS, toast, toastError, confirmAction } from './ui.js';
@@ -23,6 +24,8 @@ const state = {
   followToday: true,   // page shows the current week (moves on when a new week starts)
   scrollToToday: false, // bring today's row into view after the next render
   calMonth: null,      // ms inside the month shown in the mini calendar
+  calMarks: null,      // { month: 'YYYY-MM', dates: { 'YYYY-MM-DD': { once, annual } } } reminders in that month
+  calTicket: 0,
   years: [],
   yearNotes: {},       // year -> note written on 1 January
   expandedNotes: new Set(), // years whose note is shown in full (display only)
@@ -190,16 +193,48 @@ function addControls(day) {
         h('span', { 'aria-hidden': 'true' }, '+'), 'Note'));
 }
 
-/** Annual reminders (birthdays, anniversaries) on this date: the last lines of the day. */
-function annualReminders(day, full) {
-  if (!day.reminders || !day.reminders.length) return null;
-  return h('ul.ag-reminders', { 'aria-label': `Annual reminders on ${full}` }, day.reminders.map((r) => h('li.ag-reminder', {
-    dataset: { id: String(r.id) },
+function linkHost(url) {
+  try { return new URL(url).host.replace(/^www\./, ''); } catch (_) { return 'link'; }
+}
+
+const ONCE_TAG = { upcoming: 'reminder', past: 'past', completed: 'done' };
+
+/** A one-time reminder on the exact date it was scheduled for (past and completed ones stay there). */
+function onceReminder(r) {
+  const status = ONCE_TAG[r.status] ? r.status : 'upcoming';
+  return h('li.ag-reminder.ag-reminder--once', {
+    dataset: { id: String(r.id), kind: 'once', status },
+    title: [r.time ? `${r.time} · ${r.title}` : r.title, r.notes, r.link].filter(Boolean).join('\n'),
+  },
+  h('span.ag-reminder__icon', { 'aria-hidden': 'true' }, '◆'),
+  r.time ? h('span.ag-reminder__time', {}, r.time) : null,
+  h('span.ag-reminder__title', {}, r.title),
+  r.link ? h('button.ag-reminder__link', {
+    type: 'button', title: `Open ${r.link}`, 'aria-label': `Open the link of ${r.title} (${linkHost(r.link)})`,
+    onclick: () => api.reminders.openLink(r.id).catch(toastError),
+  }, h('span', { 'aria-hidden': 'true' }, '↗'), ` ${linkHost(r.link)}`) : null,
+  h('span.ag-reminder__tag', {}, ONCE_TAG[status]));
+}
+
+/** An annual reminder (birthday, anniversary) on this year's date. */
+function annualReminder(r, day) {
+  return h('li.ag-reminder.ag-reminder--annual', {
+    dataset: { id: String(r.id), kind: 'annual' },
     title: r.notes ? `${r.title}\n${r.notes}` : `${r.title} (every year)`,
   },
   h('span.ag-reminder__icon', { 'aria-hidden': 'true' }, '✦'),
   h('span.ag-reminder__title', {}, r.title),
-  h('span.ag-reminder__tag', {}, r.month === 2 && r.day === 29 && !day.date.endsWith('-02-29') ? 'every year · 29 Feb' : 'every year'))));
+  h('span.ag-reminder__tag', {}, r.month === 2 && r.day === 29 && !day.date.endsWith('-02-29') ? 'every year · 29 Feb' : 'every year'));
+}
+
+/**
+ * Reminders on this date, the last lines of the day: one-time reminders
+ * (cyan, with time and link) first, then annual ones (gold).
+ */
+function dayReminders(day, full) {
+  if (!day.reminders || !day.reminders.length) return null;
+  return h('ul.ag-reminders', { 'aria-label': `Reminders on ${full}` },
+    day.reminders.map((r) => (r.kind === 'once' ? onceReminder(r) : annualReminder(r, day))));
 }
 
 function dayRow(day, tags) {
@@ -223,7 +258,7 @@ function dayRow(day, tags) {
         : null,
       noteBlock(day),
       addControls(day),
-      annualReminders(day, full)),
+      dayReminders(day, full)),
     h('dl.ag-day__stats', { 'aria-label': `Productivity on ${full}` },
       h('div', {}, h('dt', { title: 'Total Pomodoro' }, 'TTP'), h('dd', {}, String(day.ttp))),
       // Only the selected tags that have time that day, so a day never fills up with "0 min" lines.
@@ -311,19 +346,38 @@ function renderCalendar() {
   const daysIn = new Date(year, month + 1, 0).getDate();
   const weekEnd = pageEnd();
   const todayKey = isoDate(Date.now());
+  const monthKey = `${year}-${String(month + 1).padStart(2, '0')}`;
+  const marks = state.calMarks && state.calMarks.month === monthKey ? state.calMarks.dates : null;
+  if (!marks) loadCalendarMarks(monthKey, daysIn);
   const cells = names.map((n) => h('span.minical__dow', { 'aria-hidden': 'true' }, n));
   for (let i = 0; i < lead; i += 1) cells.push(h('span.minical__blank'));
   for (let dnum = 1; dnum <= daysIn; dnum += 1) {
     const key = isoDate(new Date(year, month, dnum).getTime());
+    const m = marks && marks[key];
+    const count = m ? m.once + m.annual : 0;
     cells.push(h('button.minical__day', {
       type: 'button',
       'data-in-week': String(key >= state.weekStart && key <= weekEnd),
       'data-today': String(key === todayKey),
-      'aria-label': new Date(year, month, dnum).toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' }),
+      // A dot under days with reminders: cyan for one-time, gold for annual, both colours for both.
+      'data-reminders': count ? (m.once && m.annual ? 'both' : m.once ? 'once' : 'annual') : null,
+      'aria-label': new Date(year, month, dnum).toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' })
+        + (count ? `, ${plural(count, 'reminder')}` : ''),
       onclick: () => goTo(weekOf(key)),
     }, String(dnum)));
   }
   $('#ag-cal').replaceChildren(...cells);
+}
+
+/** Fetches which days of the calendar's month have reminders, then redraws the calendar. */
+async function loadCalendarMarks(monthKey, daysIn) {
+  const ticket = ++state.calTicket;
+  try {
+    const dates = await api.agenda.reminderDates(`${monthKey}-01`, `${monthKey}-${String(daysIn).padStart(2, '0')}`);
+    if (ticket !== state.calTicket) return;
+    state.calMarks = { month: monthKey, dates: dates || {} };
+    renderCalendar();
+  } catch (err) { toastError(err); }
 }
 
 async function renderSide() {
@@ -389,6 +443,7 @@ async function load() {
     ]);
     if (ticket !== state.loading) return;
     state.data = data;
+    state.calMarks = null; // reminders may have changed: the calendar asks again
     state.years = years;
     state.yearNotes = yearNotes || {};
     render();

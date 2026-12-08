@@ -89,6 +89,7 @@ contextBridge.exposeInMainWorld('pomodoro', {
     days: (startDate, count) => call('agenda:days', startDate, count),
     years: () => call('agenda:years'),
     yearNotes: () => call('agenda:yearNotes'),
+    reminderDates: (from, to) => call('agenda:reminderDates', from, to),
     saveNote: (date, body) => call('notes:save', date, body),
     deleteNote: (date) => call('notes:delete', date),
   },

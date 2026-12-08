@@ -115,6 +115,37 @@ input[type='time']::-webkit-calendar-picker-indicator { filter: invert(0.8); }
 .ag-reminder__title { overflow-wrap: anywhere; }
 .ag-reminder__tag { flex: none; margin-left: auto; font-size: 0.625rem; letter-spacing: 0.04em; color: color-mix(in srgb, var(--occasion) 60%, var(--text-3)); }
 
+/* One-time reminders in the Agenda: the app accent (as on the Reminders
+   page), with time and link. Past ones fade; completed ones are struck out. */
+.ag-reminder--once { color: var(--focus); }
+.ag-reminder--once .ag-reminder__icon { font-size: 0.625rem; text-shadow: 0 0 calc(8px * var(--glow)) color-mix(in srgb, var(--focus) 70%, transparent); }
+.ag-reminder__time { flex: none; font-variant-numeric: tabular-nums; font-size: var(--fs-xs); color: color-mix(in srgb, var(--focus) 75%, var(--text-2)); }
+.ag-reminder--once .ag-reminder__tag { color: color-mix(in srgb, var(--focus) 55%, var(--text-3)); }
+.ag-reminder__link {
+  flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 0 8px; max-width: 14em;
+  border-radius: var(--r-pill); border: 1px solid color-mix(in srgb, var(--focus) 40%, transparent);
+  background: color-mix(in srgb, var(--focus) 8%, transparent); color: var(--focus);
+  font-size: 0.6875rem; line-height: 1.6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
+}
+.ag-reminder__link:hover { background: color-mix(in srgb, var(--focus) 18%, transparent); box-shadow: 0 0 calc(10px * var(--glow)) -4px var(--focus); }
+.ag-reminder__link:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.ag-reminder--once[data-status='past'] { opacity: 0.6; }
+.ag-reminder--once[data-status='past'] .ag-reminder__tag { color: var(--amber); }
+.ag-reminder--once[data-status='completed'] { opacity: 0.6; }
+.ag-reminder--once[data-status='completed'] .ag-reminder__title { text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--focus) 60%, transparent); }
+.ag-reminder--once[data-status='completed'] .ag-reminder__tag { color: var(--emerald); }
+/* the dashed divider takes the accent when the day only has one-time reminders */
+.ag-reminders:not(:has(.ag-reminder--annual)) { border-top-color: color-mix(in srgb, var(--focus) 22%, transparent); }
+
+/* Mini calendar (month view): a small dot under days with reminders */
+.minical__day[data-reminders] { position: relative; }
+.minical__day[data-reminders]::after {
+  content: ''; position: absolute; left: 50%; bottom: 2px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%;
+  background: var(--focus); box-shadow: 0 0 calc(5px * var(--glow)) var(--focus);
+}
+.minical__day[data-reminders='annual']::after { background: var(--occasion); box-shadow: 0 0 calc(5px * var(--glow)) var(--occasion); }
+.minical__day[data-reminders='both']::after { width: 8px; margin-left: -4px; border-radius: 2px; background: linear-gradient(90deg, var(--focus) 50%, var(--occasion) 50%); box-shadow: none; }
+
 @media (max-width: 640px) {
   .rem-item { grid-template-columns: 52px minmax(0, 1fr); }
   .rem-side { grid-column: 1 / -1; flex-direction: row; justify-content: space-between; align-items: center; }

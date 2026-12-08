@@ -421,10 +421,12 @@ async function createServices({ dbPath, mediaDir = null, clock = () => Date.now(
       days.push(day);
     }
     for (const t of tasks) index.get(t.scheduled_date)?.tasks.push(t);
-    // Annual reminders (birthdays, anniversaries) for these dates, worked out
-    // from month + day for whatever year is shown; shown last in each day.
-    const annual = remindersRepo.annualBetween(first, last);
-    for (const d of days) d.reminders = (annual[d.date] || []).map((r) => ({ id: r.id, title: r.title, notes: r.notes, month: r.month, day: r.day }));
+    // Reminders on these dates, shown last in each day: one-time ones on the
+    // exact date they were scheduled for (past and completed ones stay on
+    // their date), annual ones worked out from month + day for whatever year
+    // is shown. Both come from the same lookup, so each appears once.
+    const reminders = remindersDays(first, last);
+    for (const d of days) d.reminders = reminders[d.date] || [];
     for (const s of sessions) {
       const day = index.get(localDate(Date.parse(s.ended_at)));
       if (!day) continue;
@@ -700,6 +702,38 @@ async function createServices({ dbPath, mediaDir = null, clock = () => Date.now(
     return { today, once, annual };
   }
 
+  /** A reminder as the Agenda shows it (one-time ones carry their status at `now`). */
+  function agendaReminder(r, now) {
+    return r.kind === 'once'
+      ? { id: r.id, kind: 'once', title: r.title, notes: r.notes, date: r.date, time: r.time, link: r.link, done: r.done, status: onceStatus(r, now) }
+      : { id: r.id, kind: 'annual', title: r.title, notes: r.notes, month: r.month, day: r.day };
+  }
+
+  /** Reminders of both kinds for each date in [from, to]: { 'YYYY-MM-DD': [reminder, ...] }. */
+  function remindersDays(from, to) {
+    const now = clock();
+    const out = {};
+    for (const [date, list] of Object.entries(remindersRepo.between(from, to))) out[date] = list.map((r) => agendaReminder(r, now));
+    return out;
+  }
+
+  /**
+   * How many reminders fall on each date in [from, to] (at most 62 days, for
+   * the Agenda's month calendar): { 'YYYY-MM-DD': { once, annual } }.
+   */
+  function reminderDates(fromDate, toDate) {
+    const from = cleanDate(fromDate, 'Start date');
+    let to = cleanDate(toDate, 'End date');
+    if (to < from) return {};
+    const max = addDaysToDate(from, 61);
+    if (to > max) to = max;
+    const out = {};
+    for (const [date, list] of Object.entries(remindersRepo.between(from, to))) {
+      out[date] = { once: list.filter((r) => r.kind === 'once').length, annual: list.filter((r) => r.kind === 'annual').length };
+    }
+    return out;
+  }
+
   /** Deletes all sessions, tasks, tags, notes, goals and timer state. Settings are kept. */
   function clearAllData() {
     db.transaction(() => {
@@ -726,7 +760,7 @@ async function createServices({ dbPath, mediaDir = null, clock = () => Date.now(
   return {
     db, settingsRepo, tasksRepo, sessionsRepo, stateRepo, stepsRepo, tagsRepo, notesRepo, goalsRepo, legacyRepo, engine,
     legacyList, legacyWeeks, saveLegacy, legacyTotals, productivityYears, firstRecordAt,
-    remindersRepo, reminderOverview,
+    remindersRepo, reminderOverview, reminderDates,
     mediaRepo, media, startupTracks, addStartupTracks, removeStartupTrack, startupPlan, markStartupPlayed,
     wallpaperInfo, stageWallpaper, applyWallpaper, discardWallpaperPreview, removeWallpaper,
     report, today, exportCsv, clearAllData, listTasks, decorateTasks, prepareImport, applyImport,

@@ -127,6 +127,7 @@ function registerIpc(svc, { getWindow, dbPath, onSettingsChanged, startupInfo })
   handle('agenda:days', (_e, startDate, count) => svc.agendaDays(startDate, count));
   handle('agenda:years', () => svc.agendaYears());
   handle('agenda:yearNotes', () => svc.yearOpeningNotes());
+  handle('agenda:reminderDates', (_e, from, to) => svc.reminderDates(from, to));
   handle('notes:save', (_e, date, body) => { const n = notesRepo.save(date, body); dataChanged(); return n; });
   handle('notes:delete', (_e, date) => { const ok = notesRepo.delete(date); dataChanged(); return ok; });
 
@@ -137,7 +138,7 @@ function registerIpc(svc, { getWindow, dbPath, onSettingsChanged, startupInfo })
     const saved = svc.remindersRepo.save({
       id: r.id, kind: r.kind, title: r.title, notes: r.notes, date: r.date, time: r.time, link: r.link, month: r.month, day: r.day,
     });
-    dataChanged(); // the Agenda shows annual reminders
+    dataChanged(); // the Agenda shows reminders on their dates
     return saved;
   });
   handle('reminders:done', (_e, id, done) => { const r = svc.remindersRepo.setDone(id, done === true); dataChanged(); return r; });

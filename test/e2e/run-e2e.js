@@ -1100,7 +1100,59 @@ function writePng(file, w, h) {
   await todayRem.waitFor();
   assert.equal(await todayRem.locator('.ag-reminder__title').textContent(), 'Family celebration');
   assert.equal(await page.locator(`.ag-day[data-date="${todayKey}"] .ag-day__body`).evaluate((b) => b.lastElementChild.classList.contains('ag-reminders')), true, 'the last lines of the day');
-  assert.equal(await page.locator(`.ag-day[data-date="${todayKey}"] .ag-reminder`, { hasText: 'Project meeting' }).count(), 0, 'one-time reminders stay in Reminders');
+  assert.equal(await todayRem.locator('.ag-reminder').getAttribute('data-kind'), 'annual');
+  // One-time reminders: on their exact dates, with time and link, in the accent colour, once each.
+  const showDay = async (key) => {
+    await page.click('#ag-today');
+    await page.waitForSelector(`.ag-day[data-date="${todayKey}"]`);
+    const forward = key > todayKey;
+    for (let i = 0; i < 5 && !(await page.locator(`.ag-day[data-date="${key}"]`).count()); i += 1) {
+      await page.click(forward ? '#ag-next' : '#ag-prev');
+      await page.waitForTimeout(150);
+    }
+    await page.waitForSelector(`.ag-day[data-date="${key}"]`);
+  };
+  await showDay(tomorrowKey);
+  const meetingRem = page.locator(`.ag-day[data-date="${tomorrowKey}"] .ag-reminder--once`);
+  await meetingRem.waitFor();
+  assert.equal(await meetingRem.count(), 1);
+  assert.equal(await meetingRem.locator('.ag-reminder__title').textContent(), 'Project meeting with the team', 'the edited title, no stale copy');
+  assert.equal(await meetingRem.locator('.ag-reminder__time').textContent(), '14:30');
+  assert.equal(await meetingRem.getAttribute('data-status'), 'upcoming');
+  assert.equal(await meetingRem.locator('.ag-reminder__tag').textContent(), 'reminder');
+  assert.match(await meetingRem.locator('.ag-reminder__link').textContent(), /meet\.google\.com/);
+  assert.equal(await page.locator('.ag-reminder', { hasText: 'Project meeting' }).count(), 1, 'shown once, on its date only');
+  const onceColor = await meetingRem.evaluate((el) => getComputedStyle(el).color);
+  assert.notEqual(onceColor, 'rgb(255, 211, 110)', 'one-time reminders use the accent, not the annual gold');
+  assert.equal(await page.locator(`.ag-day[data-date="${tomorrowKey}"] .ag-day__body`).evaluate((b) => b.lastElementChild.classList.contains('ag-reminders')), true, 'after tasks and notes');
+  assert.equal(await page.locator(`.ag-day[data-date="${tomorrowKey}"] .ag-task`, { hasText: 'Project meeting' }).count(), 0, 'not a task');
+  await meetingRem.locator('.ag-reminder__link').click();
+  await waitFor(page, () => true);
+  assert.equal((await app.evaluate(() => global.__opened)).at(-1), 'https://meet.google.com/abc-defg-hij', 'the link opens from the Agenda');
+  await shot(page, '18a-agenda-once-reminder');
+  // month calendar: a dot on days with reminders
+  if (tomorrowKey.slice(0, 7) === todayKey.slice(0, 7)) {
+    await page.click('#ag-today');
+    await waitFor(page, (k) => [...document.querySelectorAll('#ag-cal .minical__day')][Number(k.slice(8)) - 1]?.dataset.reminders, tomorrowKey);
+    const calDot = await page.evaluate(({ t, n }) => {
+      const cells = [...document.querySelectorAll('#ag-cal .minical__day')];
+      const at = (k) => cells[Number(k.slice(8)) - 1]?.dataset.reminders || null;
+      return [at(t), at(n)];
+    }, { t: todayKey, n: tomorrowKey });
+    assert.deepEqual(calDot, ['annual', 'once'], 'gold dot today (annual), accent dot tomorrow (one-time)');
+  }
+  // past: yesterday's Dentist stays on its date, marked completed
+  await showDay(addDaysKey(todayKey, -1));
+  const dentistRem = page.locator(`.ag-day[data-date="${addDaysKey(todayKey, -1)}"] .ag-reminder--once`);
+  assert.equal(await dentistRem.locator('.ag-reminder__title').textContent(), 'Dentist');
+  assert.equal(await dentistRem.getAttribute('data-status'), 'completed');
+  assert.match(await dentistRem.locator('.ag-reminder__title').evaluate((el) => getComputedStyle(el).textDecorationLine), /line-through/);
+  // upcoming, a few weeks ahead
+  await showDay(addDaysKey(todayKey, 20));
+  assert.equal(await page.locator(`.ag-day[data-date="${addDaysKey(todayKey, 20)}"] .ag-reminder--once .ag-reminder__title`).textContent(), 'Grant deadline');
+  const all = await page.evaluate(({ from }) => window.pomodoro.agenda.days(from, 42), { from: addDaysKey(todayKey, -7) });
+  assert.equal(all.days.flatMap((d) => d.reminders).filter((r) => r.kind === 'once').length, 3, 'each one-time reminder appears once over six weeks');
+  await page.click('#ag-today');
   // another year: the 2024 planner opens on the week holding 31 December
   await page.locator('#ag-years .planner', { hasText: '2024' }).first().click();
   await page.waitForSelector('.ag-day[data-date="2024-12-31"] .ag-reminder');
@@ -1122,7 +1174,7 @@ function writePng(file, w, h) {
   await waitFor(page, () => !document.querySelector('.ag-day[data-date="2024-12-31"] .ag-reminder'));
   await page.click('#ag-today');
   await shot(page, '19-reminders');
-  step(`Annual reminders: 4 added (today's first in "Coming up"), shown last in their Agenda day this year, in 2024 and in 2031; deleted one gone from every year`);
+  step(`Annual reminders: 4 added (today's first in "Coming up"), shown last in their Agenda day this year, in 2024 and in 2031; deleted one gone from every year; one-time reminders on their exact dates (upcoming, completed, weeks ahead) with time and link, once each; month calendar dots`);
 
   // --- forgot the tag: tagging a task afterwards counts its earlier Pomodoros
   await page.evaluate(() => window.pomodoro.tasks.create({ title: 'Forgot the tag' }));
